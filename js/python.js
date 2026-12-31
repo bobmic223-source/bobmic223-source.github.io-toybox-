@@ -8,7 +8,7 @@ let done = new Set(load('lessons', []));
 
 export function mount(root, path) {
   root.innerHTML = `<div class="py">
-    <aside class="py-side"><h1>Python lab</h1>
+    <aside class="py-side"><h1>Python</h1>
       <a class="btn py-free" href="#/python/run">Just run Python</a>
       <p class="progress"></p><ol></ol></aside>
     <section class="py-lesson"></section>

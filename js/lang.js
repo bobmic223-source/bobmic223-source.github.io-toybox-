@@ -16,7 +16,7 @@ function lex(src) {
     if (m[1]) out.push({ t: 'num', v: +m[1] });
     else if (m[2]) out.push({ t: 'str', v: m[2].slice(1, -1).replace(/\\(.)/g, (_, c) => ({ n: '\n', t: '\t' })[c] ?? c) });
     else if (m[3]) {
-      if (TOO_BIG.includes(m[3])) fail(`"${m[3]}" is too much for this little terminal. Open the Python lab for full Python: open python`);
+      if (TOO_BIG.includes(m[3])) fail(`"${m[3]}" is too much for this little terminal. Use the Python page for that: open python`);
       out.push({ t: KEYWORDS.has(m[3]) ? 'kw' : 'id', v: m[3] });
     } else out.push({ t: 'op', v: m[4] });
   }

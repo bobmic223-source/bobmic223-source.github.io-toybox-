@@ -4,16 +4,15 @@ import { LESSONS } from './lessons.js';
 import { SLOTS } from './pc-data.js';
 import { publish, setPart } from './pc-state.js';
 import { createTerminal } from './terminal.js';
-import { ART } from './art.js';
 
 const TOOLS = [
-  { id: 'space', name: 'Space navigator', line: 'Fly to real planets and star systems', file: './space.js' },
-  { id: 'python', name: 'Python lab', line: 'Learn it in 14 lessons, or just run code', file: './python.js' },
-  { id: 'pc', name: 'PC builder', line: 'Pick parts, check they fit, see it in 3D', file: './pc.js' },
-  { id: 'typing', name: 'Typing test', line: 'Words or code, against the clock', file: './typing.js' },
-  { id: 'terminal', name: 'Terminal', line: 'See and change every variable on the site' },
-  { id: 'snake', name: 'Snake', line: 'Eat, grow, don’t bite yourself', file: './snake.js' },
-  { id: '2048', name: '2048', line: 'Slide the tiles, double the numbers', file: './g2048.js' },
+  { id: 'space', name: 'Space map', line: 'A 3D map of nine real star systems. Click a star to go there, then click its planets and moons.', file: './space.js' },
+  { id: 'python', name: 'Python', line: 'Fourteen short lessons that check your code, or an empty editor if you just want to run something. Standard library only.', file: './python.js' },
+  { id: 'pc', name: 'PC builder', line: 'Choose parts and it tells you what won’t fit: wrong socket, card too long, not enough power. Prices are rough, not live.', file: './pc.js' },
+  { id: 'typing', name: 'Typing test', line: '15 seconds to 2 minutes, on common English words or lines of Python.', file: './typing.js' },
+  { id: 'terminal', name: 'Terminal', line: 'Prints and changes the variables behind everything else here. Try print(planet).' },
+  { id: 'snake', name: 'Snake', line: 'The usual rules. Change snake_speed in the terminal if it’s too slow.', file: './snake.js' },
+  { id: '2048', name: '2048', line: 'The usual rules, with one undo.', file: './g2048.js' },
 ];
 const $ = s => document.querySelector(s);
 const main = $('#main'), dock = $('#dock'), termBtn = $('#termBtn');
@@ -68,7 +67,7 @@ store.define('pc_watts', 0, 'power draw at full load');
 store.define('pc_ok', false, 'does it all fit together');
 store.define('pc_problems', [], 'what is wrong with the build');
 store.define('pc_parts', {}, 'every part together');
-publish();
+publish(false);
 
 store.group('typing');
 store.define('typing_mode', load('typeMode', 'words'), '"words" or "code"', v => {
@@ -120,11 +119,18 @@ addEventListener('keydown', e => {
 
 $('#nav').innerHTML = TOOLS.filter(t => t.id !== 'terminal').map(t => `<a href="#/${t.id}">${t.name}</a>`).join('');
 
+// What you've done so far, shown under each entry on the menu.
+const mine = {
+  python: () => store.get('lessons_done') && `${store.get('lessons_done')} of ${LESSONS.length} lessons done`,
+  pc: () => load('pc', null) && store.get('pc_total') && `Your build: $${store.get('pc_total').toLocaleString('en')}`,
+  typing: () => store.get('best_wpm') && `Your best: ${store.get('best_wpm')} words a minute`,
+  snake: () => store.get('snake_best') && `Your best: ${store.get('snake_best')}`,
+  2048: () => store.get('best_2048') && `Your best: ${store.get('best_2048')}`,
+};
 const home = () => {
-  main.innerHTML = `
-    <div class="intro"><h1>Pick something to play with</h1><p>Seven games and tools. Free, no account, and nothing you do here leaves your browser.</p></div>
-    <div class="tiles">${TOOLS.map(t => `<a class="tile t-${t.id}" href="#/${t.id}">${ART[t.id]}<span><b>${t.name}</b>${t.line}</span></a>`).join('')}</div>
-    <footer>Press <kbd>\`</kbd> anywhere to open the terminal. Built with Pyodide and three.js.</footer>`;
+  main.innerHTML = `<div class="home"><h1>Games and tools</h1><p>They all run in your browser. Scores and code are saved on this device only.</p>
+    <ul>${TOOLS.map(t => { const m = mine[t.id]?.(); return `<li><img src="img/${t.id}.jpg" width="400" height="250" alt=""><div><h2><a href="#/${t.id}">${t.name}</a></h2><p>${t.line}</p>${m ? `<p class="mine">${m}</p>` : ''}</div></li>`; }).join('')}</ul>
+    <footer>Press <kbd>\`</kbd> on any page to open the terminal. Python is <a href="https://pyodide.org">Pyodide</a>; the 3D uses <a href="https://threejs.org">three.js</a>.</footer></div>`;
 };
 
 // ---- router ----
@@ -136,7 +142,7 @@ async function route() {
   const mine = ++ticket;
   current?.unmount?.(); current = null;
   main.dataset.tool = tool?.id ?? 'home';
-  document.title = tool ? `${tool.name} | Toybox` : 'Toybox games and tools';
+  document.title = tool ? `${tool.name} | Toybox` : 'Toybox';
   store.put('page', tool?.id ?? 'home');
   document.querySelectorAll('#nav a').forEach(a => a.hash === `#/${id}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   const on = $('#nav [aria-current]'); if (on) $('#nav').scrollLeft = on.offsetLeft - $('#nav').offsetLeft - 20;
@@ -147,7 +153,7 @@ async function route() {
     main.innerHTML = '<div class="term-page"><h1>Terminal</h1></div>';
     main.firstChild.append(term.el); current = { id }; term.focus(); return;
   }
-  main.innerHTML = `<p class="loading">Opening ${tool.name}</p>`;
+  main.innerHTML = `<p class="loading">Loading</p>`;
   try {
     const mod = await import(tool.file);
     if (mine !== ticket) return;

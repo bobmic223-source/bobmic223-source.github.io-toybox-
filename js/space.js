@@ -62,7 +62,7 @@ export function mount(root, path) {
 
   let renderer = null, system = null, body = null;
   try { renderer = new T.WebGLRenderer({ canvas, antialias: true }); } catch { labels.innerHTML = '<p class="nogl">Your browser can’t show 3D here, but you can still explore with the list.</p>'; }
-  const scene = new T.Scene(); scene.background = new T.Color('#160b21');
+  const scene = new T.Scene(); scene.background = new T.Color('#05060a');
   const cam = new T.PerspectiveCamera(50, 1, .02, 2000);
   const ctl = new T.OrbitControls(cam, canvas); ctl.enableDamping = true; ctl.enablePan = false;
   { // backdrop
@@ -71,7 +71,7 @@ export function mount(root, path) {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(a, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3));
     scene.add(new T.Points(g, new T.PointsMaterial({ size: 2, sizeAttenuation: false, vertexColors: true })));
   }
-  scene.add(new T.AmbientLight('#b9a8d8', .35));
+  scene.add(new T.AmbientLight('#aab4c4', .35));
 
   let world = new T.Group(), items = [], pivots = [], binary = null; scene.add(world);
   const clearWorld = () => {
@@ -85,13 +85,13 @@ export function mount(root, path) {
   const circle = (r, op) => {
     const pts = new Float32Array(192 * 3); for (let i = 0; i < 192; i++) { const a = i / 192 * Math.PI * 2; pts[i * 3] = Math.cos(a) * r; pts[i * 3 + 2] = Math.sin(a) * r; }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pts, 3));
-    return new T.LineLoop(g, new T.LineBasicMaterial({ color: '#cdb4e8', transparent: true, opacity: op }));
+    return new T.LineLoop(g, new T.LineBasicMaterial({ color: '#7d8794', transparent: true, opacity: op }));
   };
   const makeBody = b => {
     const r = Math.max(.12, radius(b.re)), g = new T.Group();
     const m = new T.Mesh(new T.SphereGeometry(r, 48, 32), new T.MeshStandardMaterial({ map: surface(b), roughness: 1 })); g.add(m);
     if (b.ring) { const [c, a, z] = b.ring, ring = new T.Mesh(new T.RingGeometry(r * a, r * z, 96, 1), new T.MeshBasicMaterial({ color: c, side: T.DoubleSide, transparent: true, opacity: .75 })); ring.rotation.x = -Math.PI / 2 + .1; g.add(ring);
-      if (b.id === 'saturn') { const gap = new T.Mesh(new T.RingGeometry(r * 1.88, r * 1.96, 96), new T.MeshBasicMaterial({ color: '#2a1a2c', side: T.DoubleSide })); gap.rotation.x = ring.rotation.x; gap.position.y = .004; const gap2 = gap.clone(); gap2.position.y = -.004; g.add(gap, gap2); g.rotation.z = .42; } }
+      if (b.id === 'saturn') { const gap = new T.Mesh(new T.RingGeometry(r * 1.88, r * 1.96, 96), new T.MeshBasicMaterial({ color: '#08090c', side: T.DoubleSide })); gap.rotation.x = ring.rotation.x; gap.position.y = .004; const gap2 = gap.clone(); gap2.position.y = -.004; g.add(gap, gap2); g.rotation.z = .42; } }
     return { g, m, r };
   };
   const orbit = (parent, dist, b, moon) => {
@@ -110,7 +110,7 @@ export function mount(root, path) {
       s.stars.forEach((st, i) => { const m = new T.Mesh(new T.SphereGeometry(st.size * .2, 24, 16), new T.MeshBasicMaterial({ color: st.color })); m.position.x = i * .9; g.add(m); const h = glow(st.color, st.size * 2); h.position.x = i * .9; g.add(h); });
       const hit = new T.Mesh(new T.SphereGeometry(1.3, 12, 8), new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })); g.add(hit);
       world.add(g); addItem(g, .9, s.name, s.id, () => go(s.id), { mesh: hit });
-      if (d) { const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.BufferAttribute(new Float32Array([0, 0, 0, ...g.position.toArray()]), 3)); world.add(new T.LineSegments(lg, new T.LineBasicMaterial({ color: '#cdb4e8', transparent: true, opacity: .16 }))); }
+      if (d) { const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.BufferAttribute(new Float32Array([0, 0, 0, ...g.position.toArray()]), 3)); world.add(new T.LineSegments(lg, new T.LineBasicMaterial({ color: '#7d8794', transparent: true, opacity: .16 }))); }
     }
     extent = 30;
   }
@@ -148,7 +148,7 @@ export function mount(root, path) {
   function panel() {
     const crumbs = [`<a href="#/space">Star map</a>`]; if (system) crumbs.push(`<a href="#/space/${system.id}">${system.name}</a>`); if (body) crumbs.push(`<span>${body.name}</span>`);
     let h = `<nav class="crumbs" aria-label="Where you are">${crumbs.join('<i>/</i>')}</nav>`;
-    if (!system) h += `<h1>Space navigator</h1><p>Pick a star system. Directions are real; distances are squeezed so that everything fits.</p><ul class="picks">${SYSTEMS.map(s => `<li><a href="#/space/${s.id}"><i style="background:${s.stars[0].color}"></i><b>${s.name}</b><span>${s.ly ? s.ly.toLocaleString('en') + ' light years' : 'You are here'}</span></a></li>`).join('')}</ul>`;
+    if (!system) h += `<h1>Space map</h1><p>Pick a star system. Directions are real; distances are squeezed so that everything fits.</p><ul class="picks">${SYSTEMS.map(s => `<li><a href="#/space/${s.id}"><i style="background:${s.stars[0].color}"></i><b>${s.name}</b><span>${s.ly ? s.ly.toLocaleString('en') + ' light years' : 'You are here'}</span></a></li>`).join('')}</ul>`;
     else if (!body) h += `<h1>${system.name}</h1><p>${system.fact}</p><dl>${row('Distance', system.ly ? `${system.ly.toLocaleString('en')} light years` : 'You are here')}${row('Stars', system.stars.length)}${row('Worlds shown', bodiesOf(system).length)}</dl><ul class="picks">${system.planets.map(p => `<li><a href="#/space/${system.id}/${p.id}"><i style="background:${p.colors[1]}"></i><b>${p.name}</b><span>${p.moons ? p.moons.map(m => m.name).join(', ') : ''}</span></a></li>`).join('')}</ul>`;
     else {
       const parent = system.planets.find(p => p.moons?.includes(body)), sibs = parent ? parent.moons : system.planets, i = sibs.indexOf(body), n = sibs[(i + 1) % sibs.length], pv = sibs[(i - 1 + sibs.length) % sibs.length];

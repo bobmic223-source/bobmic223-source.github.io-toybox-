@@ -6,9 +6,9 @@ export const build = load('pc', null) ?? { ...PRESETS['Good at 1440p'] };
 for (const s of Object.keys(build)) if (!PARTS[s] || !partOf(s, build[s])) delete build[s];
 const name = s => build[s] ? partOf(s, build[s]).name : null;
 
-export function publish() {
+export function publish(keep = true) {
   const r = check(build);
-  save('pc', build);
+  if (keep) save('pc', build);
   for (const [s] of SLOTS) store.put('pc_' + s, name(s));
   store.put('pc_total', r.total); store.put('pc_watts', r.watts);
   store.put('pc_problems', r.problems.map(p => p.text));
