@@ -12,7 +12,7 @@ export function mount(root) {
   function draw() {
     const els = new Map([...layer.children].map(e => [+e.dataset.id, e]));
     for (const t of tiles) { let e = els.get(t.id); if (!e) { e = document.createElement('b'); e.dataset.id = t.id; e.innerHTML = '<span></span>'; layer.append(e); } els.delete(t.id); e.style.transform = `translate(${t.c * 100}%,${t.r * 100}%)`; e.dataset.v = Math.min(t.v, 4096); e.firstChild.textContent = t.v; }
-    els.forEach(e => e.remove()); best = Math.max(best, score); $('#gS').textContent = score; $('#gB').textContent = best; $('#gU').disabled = !prev; store.put('score_2048', score);
+    els.forEach(e => e.remove()); best = Math.max(best, score); $('#gS').textContent = score; $('#gB').textContent = best; $('#gU').disabled = !prev; store.put('score_2048', score); store.put('best_2048', best); store.put('biggest_tile', Math.max(...tiles.map(t => t.v))); store.put('board_2048', [0, 1, 2, 3].map(r => [0, 1, 2, 3].map(c => at(r, c)?.v ?? 0)));
     save('g2048', { tiles, score, won }); save('best2048', best);
   }
   const end = m => { over.querySelector('p').textContent = m; over.hidden = false; };

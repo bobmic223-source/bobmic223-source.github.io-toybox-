@@ -1,11 +1,14 @@
 // Shared variables. Every game and tool publishes here; the terminal reads and writes them.
 const vars = new Map();
 const listeners = new Set();
+let group = 'site';
 const notify = () => listeners.forEach(f => f());
 
 export const store = {
+  /** Variables defined after this call belong to the named tool. */
+  group(name) { group = name; },
   /** Declare a variable. `set` (optional) makes it writable from the terminal. */
-  define(name, value, info, set) { vars.set(name, { value, info, set, builtin: true }); },
+  define(name, value, info, set) { vars.set(name, { value, info, set, group, builtin: true }); },
   has: name => vars.has(name),
   get: name => vars.get(name)?.value,
   entries: () => [...vars],
@@ -13,7 +16,7 @@ export const store = {
   put(name, value) {
     const v = vars.get(name);
     if (v) { if (v.value === value) return; v.value = value; }
-    else vars.set(name, { value, info: 'yours' });
+    else vars.set(name, { value, info: 'yours', group: 'yours' });
     notify();
   },
   /** Used by the terminal: respects read-only variables and runs setters. */
@@ -30,7 +33,7 @@ export const store = {
   /** Replace the set of variables left behind by the last Python run. */
   putPython(obj) {
     for (const [k, v] of vars) if (v.info === 'from Python') vars.delete(k);
-    for (const [k, value] of Object.entries(obj)) if (!vars.get(k)?.builtin) vars.set(k, { value, info: 'from Python' });
+    for (const [k, value] of Object.entries(obj)) if (!vars.get(k)?.builtin) vars.set(k, { value, info: 'from Python', group: 'your Python code' });
     notify();
   },
   subscribe(f) { listeners.add(f); return () => listeners.delete(f); },

@@ -1,5 +1,8 @@
-import { store, load } from './store.js';
+import { store, load, save, calm } from './store.js';
 import { findBody, SYSTEMS } from './space-data.js';
+import { LESSONS } from './lessons.js';
+import { SLOTS } from './pc-data.js';
+import { publish, setPart } from './pc-state.js';
 import { createTerminal } from './terminal.js';
 import { ART } from './art.js';
 
@@ -16,11 +19,13 @@ const $ = s => document.querySelector(s);
 const main = $('#main'), dock = $('#dock'), termBtn = $('#termBtn');
 
 // ---- shared variables ----
+const bool = (n, v) => { if (typeof v !== 'boolean') throw new Error(`${n} must be True or False`); return v; };
 store.define('page', 'home', 'the page you are on', v => {
   const t = TOOLS.find(t => t.id === v);
   if (!t && v !== 'home') throw new Error(`page must be one of: home, ${TOOLS.map(t => t.id).join(', ')}`);
   location.hash = t ? `#/${t.id}` : '#/';
 });
+store.group('space');
 store.define('planet', null, 'planet or moon in view', v => {
   const hit = findBody(String(v));
   if (!hit) throw new Error(`I don't know a planet called ${v}. Try "Saturn", "Titan" or "TRAPPIST-1 e"`);
@@ -36,21 +41,68 @@ store.define('warp', 1, 'orbit speed, 0 to 20', v => {
   if (typeof v !== 'number' || v < 0 || v > 20) throw new Error('warp must be a number from 0 to 20');
   return v;
 });
+store.define('space_paused', calm, 'are the orbits frozen', v => bool('space_paused', v));
+store.define('planets', [], 'worlds in this star system');
+store.define('radius_km', null, 'radius of the planet in view');
+store.define('year_days', null, 'how long its orbit takes');
+store.define('moons', [], 'moons of the planet in view');
+
+store.group('python');
+store.define('lesson', null, 'open lesson, None in the free runner', v => {
+  const l = v === null ? { id: 'run' } : LESSONS.find((l, i) => l.id === v || i + 1 === v);
+  if (!l) throw new Error(`Lessons: 1 to ${LESSONS.length}, or ${LESSONS.map(l => l.id).join(', ')}`);
+  location.hash = `#/python/${l.id}`; return v === null ? null : l.id;
+});
 store.define('lessons_done', load('lessons', []).length, 'Python lessons passed');
-store.define('pc_total', null, 'PC build price, US$');
-store.define('pc_watts', null, 'PC build power draw');
-store.define('pc_ok', null, 'does the PC build fit together');
-store.define('pc_parts', {}, 'parts in your PC build');
+store.define('python_code', load('code.free', ''), 'the code in the editor', v => {
+  if (typeof v !== 'string') throw new Error('python_code must be text, like "print(1)"');
+  if (store.get('page') !== 'python') { save('code.free', v); location.hash = '#/python/run'; }
+  return v;
+});
+store.define('python_output', '', 'what your last run printed');
+
+store.group('pc');
+for (const [slot, label] of SLOTS) store.define('pc_' + slot, null, label.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase()), v => setPart(slot, v));
+store.define('pc_total', 0, 'price, US$');
+store.define('pc_watts', 0, 'power draw at full load');
+store.define('pc_ok', false, 'does it all fit together');
+store.define('pc_problems', [], 'what is wrong with the build');
+store.define('pc_parts', {}, 'every part together');
+publish();
+
+store.group('typing');
+store.define('typing_mode', load('typeMode', 'words'), '"words" or "code"', v => {
+  if (v !== 'words' && v !== 'code') throw new Error('typing_mode must be "words" or "code"');
+  save('typeMode', v); return v;
+});
+store.define('typing_secs', load('typeSecs', 30), 'length of the test, 5 to 300', v => {
+  if (!Number.isInteger(v) || v < 5 || v > 300) throw new Error('typing_secs must be a whole number from 5 to 300');
+  save('typeSecs', v); return v;
+});
+store.define('typing_text', '', 'the text to type');
+store.define('typed', '', 'what you have typed so far');
 store.define('wpm', null, 'last typing speed');
-store.define('accuracy', null, 'last typing accuracy, %');
-store.define('best_wpm', load('bestWpm', null), 'your best typing speed');
-store.define('snake_score', 0, 'Snake score');
-store.define('snake_best', load('snakeBest', 0), 'Snake record');
-store.define('snake_speed', 8, 'Snake moves per second, 2 to 30', v => {
+store.define('accuracy', null, 'last accuracy, %');
+store.define('best_wpm', load('bestWpm', null), 'your best speed');
+
+store.group('snake');
+store.define('snake_score', 0, 'score');
+store.define('snake_best', load('snakeBest', 0), 'record');
+store.define('snake_speed', 8, 'moves per second, 2 to 30', v => {
   if (typeof v !== 'number' || v < 2 || v > 30) throw new Error('snake_speed must be a number from 2 to 30');
   return v;
 });
-store.define('score_2048', load('g2048', {}).score ?? 0, '2048 score');
+store.define('snake_state', 'idle', 'idle, play, pause or dead');
+store.define('snake_dir', 'right', 'which way it is heading');
+store.define('snake_body', [], 'every square it covers, head first');
+store.define('snake_food', null, 'where the apple is');
+
+store.group('2048');
+const g = load('g2048', {});
+store.define('score_2048', g.score ?? 0, 'score');
+store.define('best_2048', load('best2048', 0), 'record');
+store.define('biggest_tile', Math.max(0, ...(g.tiles ?? []).map(t => t.v)), 'your highest tile');
+store.define('board_2048', [], 'the board, row by row');
 
 // ---- terminal: one instance that moves between the dock and its own page ----
 const term = createTerminal(TOOLS);

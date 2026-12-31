@@ -21,11 +21,11 @@ export function mount(root, path) {
     </section></div>`;
   const $ = s => root.querySelector(s);
   const ta = $('textarea'), hl = $('.editor pre'), out = $('.py-out'), status = $('.py-status'), verdict = $('.verdict'), ask = $('.py-ask'), runB = $('#pyRun'), stopB = $('#pyStop'), lessonEl = $('.py-lesson');
-  let lesson = null, worker = null, ready = null, running = false, printed = 0;
+  let lesson = null, worker = null, ready = null, running = false, printed = 0, log = '';
 
-  const paint = () => { hl.innerHTML = highlight(ta.value); hl.scrollTop = ta.scrollTop; hl.scrollLeft = ta.scrollLeft; };
+  const paint = () => { store.put('python_code', ta.value); hl.innerHTML = highlight(ta.value); hl.scrollTop = ta.scrollTop; hl.scrollLeft = ta.scrollLeft; };
   const slotName = () => 'code.' + (lesson?.id ?? 'free');
-  const setCode = c => { ta.value = c; paint(); };
+  const setCode = c => { ta.value = c.replace(/\r/g, ''); paint(); };
   ta.addEventListener('input', () => { paint(); save(slotName(), ta.value); });
   ta.addEventListener('scroll', () => { hl.scrollTop = ta.scrollTop; hl.scrollLeft = ta.scrollLeft; });
   let escaped = false;
@@ -50,6 +50,7 @@ export function mount(root, path) {
     let s = out.lastElementChild; if (!s || s.className !== kind) { s = document.createElement('span'); s.className = kind; out.append(s); }
     s.append(text); if (printed > 200000) out.append('\n(Too much output, so the rest is hidden.)');
     out.scrollTop = out.scrollHeight;
+    if (kind !== 'dim') { log = (log + text).slice(0, 5000); store.put('python_output', log); }
   };
   const setRunning = r => { running = r; stopB.hidden = !r; runB.disabled = r || !ready; if (!r) ask.hidden = true; };
   function boot() {
@@ -67,7 +68,7 @@ export function mount(root, path) {
   // pyodide passes (kind, text) through send(type, data), so output arrives as its own message type.
   function run() {
     if (running || !ready) return;
-    out.replaceChildren(); printed = 0; verdict.hidden = true;
+    out.replaceChildren(); printed = 0; log = ''; store.put('python_output', ''); verdict.hidden = true;
     let queue = null;
     if (!ready.canAsk && /\binput\s*\(/.test(ta.value)) {
       const a = prompt('This browser can’t pause Python for input(). Type all the answers now, separated by commas:', lesson?.answers?.join(',') ?? ''); if (a === null) return;
@@ -99,7 +100,7 @@ export function mount(root, path) {
   function route([id] = []) {
     if (running) { worker.terminate(); boot(); status.textContent = 'Restarting Python'; }
     lesson = id === 'run' ? null : LESSONS.find(l => l.id === id) ?? LESSONS.find(l => !done.has(l.id)) ?? LESSONS[0];
-    side(); out.replaceChildren(); verdict.hidden = true; printed = 0;
+    store.put('lesson', lesson?.id ?? null); side(); out.replaceChildren(); verdict.hidden = true; printed = 0;
     $('.py').classList.toggle('free', !lesson);
     if (lesson) {
       lessonEl.innerHTML = `<h2>${lesson.title}</h2><p>${lesson.text}</p><pre class="eg">${highlight(lesson.eg).trimEnd()}</pre><h3>Your turn</h3><p>${lesson.task}</p><button id="pySolve" type="button">Show the answer</button>`;
@@ -113,5 +114,6 @@ export function mount(root, path) {
     setCode(load(slotName(), lesson ? lesson.start : EXAMPLES['Start fresh']));
   }
   boot(); route(path);
-  return { route, unmount() { worker.terminate(); } };
+  const unsub = store.subscribe(() => { const c = store.get('python_code'); if (c !== ta.value) { setCode(c); save(slotName(), c); } });
+  return { route, unmount() { unsub(); store.put('lesson', null); worker.terminate(); } };
 }

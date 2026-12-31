@@ -16,7 +16,7 @@ export function mount(root) {
   const best = () => $('#tBest').textContent = store.get('best_wpm') ?? '–';
   let spans = [];
   function draw() {
-    const v = inp.value;
+    const v = inp.value; store.put('typed', v);
     spans.forEach((s, i) => { const c = i < v.length ? (v[i] === text[i] ? 'ok' : 'bad') : i === v.length ? 'now' : ''; if (s.className !== c) s.className = c; });
     const cur = spans[Math.min(v.length, spans.length - 1)]; const lh = parseFloat(getComputedStyle(lines).lineHeight);
     lines.style.transform = `translateY(${-Math.max(0, Math.round(cur.offsetTop / lh) - 1) * lh}px)`;
@@ -25,7 +25,7 @@ export function mount(root) {
     clearInterval(timer); timer = null; started = keys = hits = 0; over = false; inp.value = ''; inp.readOnly = false;
     const src = mode === 'words' ? WORDS : CODE, n = mode === 'words' ? secs * 4 + 40 : secs + 10, a = []; let prev;
     while (a.length < n) { const w = src[Math.random() * src.length | 0]; if (w !== prev) a.push(prev = w); }
-    text = a.join(' ');
+    text = a.join(' '); store.put('typing_text', text);
     lines.innerHTML = text.split(/(?<= )/).map(w => `<span class="w">${[...w].map(c => `<i>${esc(c)}</i>`).join('')}</span>`).join(''); spans = [...lines.querySelectorAll('i')];
     root.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode)); root.querySelectorAll('[data-secs]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.secs === secs));
     $('#tTime').textContent = secs; $('#tWpm').textContent = 0; $('#tAcc').textContent = 100; tip.textContent = 'The clock starts on your first key.'; $('#tAgain').textContent = 'New text'; best(); draw(); if (focus) inp.focus({ preventScroll: true });
@@ -44,8 +44,9 @@ export function mount(root) {
     for (let i = len; i < v.length; i++) { keys++; if (v[i] === text[i]) hits++; } draw();
   });
   const end = () => inp.setSelectionRange(inp.value.length, inp.value.length); inp.addEventListener('focus', end); inp.addEventListener('click', end); inp.addEventListener('keydown', e => { if (/^(Arrow|Home|End)/.test(e.key)) e.preventDefault(); });
-  root.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode; save('typeMode', mode); reset(); });
-  root.querySelectorAll('[data-secs]').forEach(b => b.onclick = () => { secs = +b.dataset.secs; save('typeSecs', secs); reset(); });
-  $('#tAgain').onclick = () => reset(); const ro = new ResizeObserver(draw); reset(); ro.observe($('.paper'));
-  return { unmount() { clearInterval(timer); ro.disconnect(); } };
+  root.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode; store.assign('typing_mode', mode); reset(); });
+  root.querySelectorAll('[data-secs]').forEach(b => b.onclick = () => { secs = +b.dataset.secs; store.assign('typing_secs', secs); reset(); });
+  $('#tAgain').onclick = () => reset(); const ro = new ResizeObserver(draw); reset();
+  const unsub = store.subscribe(() => { const m = store.get('typing_mode'), s = store.get('typing_secs'); if (m !== mode || s !== secs) { mode = m; secs = s; reset(false); } });  ro.observe($('.paper'));
+  return { unmount() { unsub(); clearInterval(timer); ro.disconnect(); } };
 }

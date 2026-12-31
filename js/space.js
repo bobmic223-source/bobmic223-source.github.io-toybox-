@@ -60,7 +60,7 @@ export function mount(root, path) {
   const pauseBtn = root.querySelector('#spPause'), warpIn = root.querySelector('#spWarp');
   const go = (...p) => { location.hash = '#/space' + p.map(x => '/' + x).join(''); };
 
-  let renderer = null, system = null, body = null, paused = calm;
+  let renderer = null, system = null, body = null;
   try { renderer = new T.WebGLRenderer({ canvas, antialias: true }); } catch { labels.innerHTML = '<p class="nogl">Your browser can’t show 3D here, but you can still explore with the list.</p>'; }
   const scene = new T.Scene(); scene.background = new T.Color('#160b21');
   const cam = new T.PerspectiveCamera(50, 1, .02, 2000);
@@ -160,12 +160,13 @@ export function mount(root, path) {
     info.innerHTML = h + `<p class="note">Sizes and orbits are squeezed to fit the screen. Surfaces are drawn by code, not photos.</p>`; info.scrollTop = 0;
   }
 
+  const details = () => { store.put('planets', system ? system.planets.map(p => p.name) : []); store.put('radius_km', body ? Math.round(body.re * 6371) : null); store.put('year_days', body ? body.day : null); store.put('moons', body?.moons?.map(m => m.name) ?? []); };
   let first = true;
   function route([sid, bid] = []) {
     const s = SYSTEMS.find(x => x.id === sid) ?? null, b = s && bodiesOf(s).find(x => x.id === bid) || null, changed = first || s !== system;
     system = s; body = b;
     if (changed) { s ? buildSystem() : buildMap(); }
-    store.put('star_system', s?.name ?? null); store.put('planet', b?.name ?? null); store.put('distance_ly', s ? s.ly : null);
+    store.put('star_system', s?.name ?? null); store.put('planet', b?.name ?? null); store.put('distance_ly', s ? s.ly : null); details();
     resize(); scene.updateMatrixWorld(true);
     const it = b && items.find(i => i.id === b.id);
     const wide = s ? new T.Vector3(.1, .55, 1) : new T.Vector3(-.5, .45, 1);
@@ -184,9 +185,9 @@ export function mount(root, path) {
   canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
   canvas.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) pick(e)?.onClick(); down = null; });
   canvas.addEventListener('pointermove', e => { if (!e.buttons) canvas.style.cursor = pick(e) ? 'pointer' : 'grab'; });
-  const syncWarp = () => { warpIn.value = store.get('warp'); pauseBtn.textContent = paused ? 'Play' : 'Pause'; };
-  pauseBtn.onclick = () => { paused = !paused; syncWarp(); };
-  warpIn.oninput = () => { paused = false; store.assign('warp', +warpIn.value); };
+  const syncWarp = () => { warpIn.value = store.get('warp'); pauseBtn.textContent = store.get('space_paused') ? 'Play' : 'Pause'; };
+  pauseBtn.onclick = () => { store.put('space_paused', !store.get('space_paused')); };
+  warpIn.oninput = () => { store.put('space_paused', false); store.assign('warp', +warpIn.value); };
   const unsub = store.subscribe(syncWarp); syncWarp();
 
   let W = 0, H = 0;
@@ -210,7 +211,7 @@ export function mount(root, path) {
   function frame(now) {
     raf = requestAnimationFrame(frame); const dt = Math.min(.05, (now - before) / 1000); before = now;
     focusPos(last);
-    if (!paused && system) { const k = dt * store.get('warp') * (body ? .25 : 1); for (const p of pivots) { p.pivot.rotation.y += p.w * k * .5; p.m.rotation.y += dt * .12; } if (binary && system.stars.length > 1) binary.rotation.y += k * .4; }
+    if (!store.get('space_paused') && system) { const k = dt * store.get('warp') * (body ? .25 : 1); for (const p of pivots) { p.pivot.rotation.y += p.w * k * .5; p.m.rotation.y += dt * .12; } if (binary && system.stars.length > 1) binary.rotation.y += k * .4; }
     scene.updateMatrixWorld(true); focusPos(tmp);
     if (fly) {
       fly.t = Math.min(1, fly.t + dt / 1.5); const e = fly.t < .5 ? 4 * fly.t ** 3 : 1 - (-2 * fly.t + 2) ** 3 / 2;
@@ -223,5 +224,5 @@ export function mount(root, path) {
   canvas.addEventListener('pointerdown', () => { fly &&= null; });
   canvas.addEventListener('wheel', () => { fly &&= null; }, { passive: true });
   route(path); raf = requestAnimationFrame(frame);
-  return { route, unmount() { cancelAnimationFrame(raf); ro.disconnect(); unsub(); clearWorld(); cache.forEach(t => t.dispose()); cache.clear(); glowTex?.dispose(); glowTex = null; ctl.dispose(); renderer?.dispose(); store.put('planet', null); store.put('star_system', null); store.put('distance_ly', null); } };
+  return { route, unmount() { cancelAnimationFrame(raf); ro.disconnect(); unsub(); clearWorld(); cache.forEach(t => t.dispose()); cache.clear(); glowTex?.dispose(); glowTex = null; ctl.dispose(); renderer?.dispose(); store.put('planet', null); store.put('star_system', null); store.put('distance_ly', null); system = body = null; details(); } };
 }

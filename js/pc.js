@@ -1,10 +1,10 @@
 import * as T from '../vendor/three.js';
-import { store, save, load, calm } from './store.js';
-import { SLOTS, PARTS, PRESETS, partOf, check } from './pc-data.js';
+import { store, calm } from './store.js';
+import { build, publish, replaceBuild } from './pc-state.js';
+import { SLOTS, PARTS, PRESETS, partOf } from './pc-data.js';
 
 export function mount(root) {
-  let build = load('pc', null) ?? { ...PRESETS['Good at 1440p'] }, apart = false;
-  for (const [s] of SLOTS) if (build[s] && !partOf(s, build[s])) delete build[s];
+  let apart = false, shown = '';
   root.innerHTML = `<div class="pc"><section class="pc-view"><canvas aria-label="3D preview of your PC. Drag to turn it."></canvas>
       <div class="pc-tools"><button type="button" id="pcApart" aria-pressed="false">Take it apart</button><button type="button" id="pcTurn">Reset view</button></div><p class="pc-hover" aria-hidden="true"></p></section>
     <section class="pc-list"><h1>PC builder</h1><div class="opts"><div role="group" aria-label="Ready-made builds">${Object.keys(PRESETS).map(k => `<button type="button" data-preset="${k}">${k}</button>`).join('')}<button type="button" data-preset="">Clear</button></div></div>
@@ -70,17 +70,17 @@ export function mount(root) {
   let press = null; canvas.addEventListener('pointerdown', e => { press = [e.clientX, e.clientY]; }); canvas.addEventListener('pointerup', e => { if (press && Math.hypot(e.clientX - press[0], e.clientY - press[1]) < 5) { const s = slotAt(e); if (s) { $('.pc-hover').textContent = partOf(s, build[s]).name; $(`#pc-${s}`).focus(); } } press = null; });
 
   function update() {
-    const r = check(build), full = !r.missing.length; save('pc', build);
+    shown = JSON.stringify(build); const r = publish(), full = !r.missing.length;
     for (const [s] of SLOTS) {
       const el = $(`[data-slot="${s}"]`), p = build[s] && partOf(s, build[s]), bad = r.problems.filter(x => x.slot === s); el.querySelector('select').value = build[s] ?? ''; el.classList.toggle('bad', !!bad.length);
       el.querySelector('p').textContent = bad.length ? bad.map(x => x.text).join(' ') : p?.note ?? ''; const a = el.querySelector('a'); a.hidden = !p || p.id === 'none'; if (p) a.href = `https://pcpartpicker.com/search/?q=${encodeURIComponent(p.name.replace(/[(,].*/, ''))}`; a.setAttribute('aria-label', `Look up ${p?.name} on PCPartPicker`);
     }
     $('.pc-sum').innerHTML = `<div><b>$${r.total.toLocaleString('en')}</b><span>rough total</span></div><div><b>${r.watts} W</b><span>at full load</span></div><p class="${r.problems.length ? 'bad' : ''}">${r.problems.length ? `${r.problems.length} problem${r.problems.length > 1 ? 's' : ''} to fix` : full ? 'Everything fits together' : `Still to pick: ${r.missing.join(', ').toLowerCase().replace('cpu', 'CPU')}`}</p>`;
-    store.put('pc_total', r.total); store.put('pc_watts', r.watts); store.put('pc_ok', full && !r.problems.length); store.put('pc_parts', Object.fromEntries(SLOTS.filter(([s]) => build[s]).map(([s]) => [s, partOf(s, build[s]).name]))); make();
+    make();
   }
   $('.pc-parts').addEventListener('change', e => { const s = e.target.closest('.part').dataset.slot; if (e.target.value) build[s] = e.target.value; else delete build[s]; update(); });
-  root.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => { build = { ...PRESETS[b.dataset.preset] }; update(); });
+  root.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => { replaceBuild(PRESETS[b.dataset.preset] ?? {}); update(); });
   $('#pcApart').onclick = e => { apart = !apart; e.target.setAttribute('aria-pressed', apart); e.target.textContent = apart ? 'Put it together' : 'Take it apart'; }; $('#pcTurn').onclick = home;
-  const ro = new ResizeObserver(resize); ro.observe(view); resize(); update(); raf = requestAnimationFrame(frame);
-  return { unmount() { cancelAnimationFrame(raf); ro.disconnect(); rig.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); ctl.dispose(); renderer?.dispose(); } };
+  const ro = new ResizeObserver(resize); ro.observe(view); resize(); update(); const unsub = store.subscribe(() => { if (JSON.stringify(build) !== shown) update(); }); raf = requestAnimationFrame(frame);
+  return { unmount() { unsub(); cancelAnimationFrame(raf); ro.disconnect(); rig.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); ctl.dispose(); renderer?.dispose(); } };
 }

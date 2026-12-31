@@ -4,7 +4,9 @@ import { run, repr, functions } from './lang.js';
 const HELP = `print(planet)          show a variable
 x = 5                  make your own
 planet = "Saturn"      some variables control the site
-vars                   list every variable
+vars                   list every variable from every tool
+vars snake             just one tool: site, space, python, pc, typing, snake, 2048
+pc_gpu = "5080"        change a part by a piece of its name
 open space             go to a tool: space, python, pc, typing, snake, 2048, home
 clear                  empty the screen
 history                what you typed before
@@ -14,6 +16,9 @@ for i in range(3): print(i, i ** 2)
 
 Functions: ${Object.keys(functions).join(', ')}
 Up and down arrows step through old commands. Tab completes names.`;
+
+const clip = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
+const groups = () => { const m = new Map(); for (const e of store.entries()) { const g = e[1].group; m.has(g) ? m.get(g).push(e) : m.set(g, [e]); } return [...m]; };
 
 const COMMANDS = ['help', 'vars', 'open', 'clear', 'history'];
 
@@ -26,7 +31,7 @@ export function createTerminal(tools) {
       <form class="term-in"><label for="termInput">&gt;&gt;&gt;</label>
       <input id="termInput" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="print(planet)" aria-label="Type a command"></form>
     </div>
-    <div class="term-vars"><h2>Variables</h2><ul></ul></div>`;
+    <div class="term-vars"><h2>Variables</h2><p>Underlined ones can be changed.</p><ul></ul></div>`;
   const out = el.querySelector('.term-out'), input = el.querySelector('input'), list = el.querySelector('ul');
   let hist = load('history', []), at = hist.length;
 
@@ -48,12 +53,16 @@ export function createTerminal(tools) {
     print('>>> ' + line, 'cmd');
     const [cmd, arg = ''] = line.trim().split(/\s+/);
     try {
-      if (/^(help|vars|clear|history)(\(\))?$/.test(line.trim())) {
+      if (/^(help|vars( \w+)?|clear|history)(\(\))?$/.test(line.trim())) {
         const c = cmd.replace('()', '');
         if (c === 'help') print(HELP);
         else if (c === 'clear') out.replaceChildren();
         else if (c === 'history') print(hist.join('\n'));
-        else print(store.entries().map(([k, v]) => `${k.padEnd(14)} ${repr(v.value).slice(0, 60).padEnd(18)} ${v.info}`).join('\n'));
+        else {
+          const hits = groups().filter(([g]) => !arg || g === arg.toLowerCase());
+          if (hits.length) print(hits.map(([g, vs]) => `${g}\n` + vs.map(([k, v]) => `  ${k.padEnd(14)} ${clip(repr(v.value), 34).padEnd(35)}${v.info}${v.set ? ' (change it)' : ''}`).join('\n')).join('\n\n'));
+          else print(`No variables for "${arg}". Try: ${groups().map(([g]) => g).join(', ')}`, 'err');
+        }
       } else if (cmd === 'open' && !/^open\s*[=(]/.test(line)) {
         const t = tools.find(t => t.id === arg.toLowerCase());
         if (t || arg === 'home') { location.hash = t ? `#/${t.id}` : '#/'; print(`Opened ${t ? t.name : 'the menu'}`); }
@@ -92,11 +101,11 @@ export function createTerminal(tools) {
     if (queued) return; queued = true;
     requestAnimationFrame(() => {
       queued = false;
-      list.replaceChildren(...store.entries().map(([k, v]) => {
+      list.replaceChildren(...groups().flatMap(([g, vs]) => { const h = document.createElement('li'); h.className = 'grp'; h.textContent = g === 'pc' ? 'PC' : g; return [h, ...vs.map(([k, v]) => {
         const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('b'), s = document.createElement('span');
         b.type = 'button'; b.title = v.info + (v.set ? ' (you can change it)' : ''); n.textContent = k; s.textContent = repr(v.value).slice(0, 80);
-        b.append(n, s); b.onclick = () => exec(`print(${k})`); li.append(b); return li;
-      }));
+        b.append(n, s); b.onclick = () => exec(`print(${k})`); if (v.set) n.className = 'rw'; li.append(b); return li;
+      })]; }));
     });
   };
   store.subscribe(draw); draw();
